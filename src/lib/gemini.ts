@@ -6,7 +6,8 @@ import { BillExtraction, billJsonSchema } from "./bill-schema";
 // 1. GEMINI_API_KEY set: Google's Gemini API directly (model GEMINI_MODEL).
 // 2. Otherwise: Vercel AI Gateway (model AI_GATEWAY_MODEL). On a Vercel
 //    deployment this authenticates with the project's OIDC token, so no key
-//    is needed; locally it needs AI_GATEWAY_API_KEY.
+//    is needed (the Vercel team must have a card on file to unlock gateway
+//    credits); locally it needs AI_GATEWAY_API_KEY.
 
 export const DIRECT_MODEL = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
 export const GATEWAY_MODEL = process.env.AI_GATEWAY_MODEL || "google/gemini-3.5-flash-lite";
@@ -42,11 +43,25 @@ export async function readImageAsBill(image: Uint8Array, mimeType: string, instr
 
   if (which === "gemini-api") {
     const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
-    const res = await client.models.generateContent({
-      model: DIRECT_MODEL,
+    const request = (model: string) => client.models.generateContent({
+      model,
       contents: [{ role: "user", parts: [{ inlineData: { mimeType, data: Buffer.from(image).toString("base64") } }, { text: "Extract this bill." }] }],
       config: { systemInstruction: instructions, responseMimeType: "application/json", responseJsonSchema: billJsonSchema(), temperature: 0 },
     });
+    // Model names change over time; fall back to other small models if one is retired.
+    const candidates = [...new Set([DIRECT_MODEL, "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"])];
+    let res: Awaited<ReturnType<typeof request>> | undefined;
+    let lastError: unknown;
+    for (const model of candidates) {
+      try {
+        res = await request(model);
+        break;
+      } catch (err) {
+        lastError = err;
+        if (!/not found|404|not supported/i.test(String(err))) throw err;
+      }
+    }
+    if (!res) throw lastError instanceof Error ? lastError : new Error("No Gemini model available");
     if (!res.text) throw new Error("The model returned no text for this bill.");
     const input = res.usageMetadata?.promptTokenCount ?? 0;
     const output = (res.usageMetadata?.candidatesTokenCount ?? 0) + (res.usageMetadata?.thoughtsTokenCount ?? 0);

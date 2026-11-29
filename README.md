@@ -8,7 +8,7 @@
 
 *Built for **Build 2036**, the official hackathon of the 11th TiE Global Summit (Indore). Frontier 6: The Rise of New India, MSME digitisation.*
 
-> Live demo: _add the Vercel URL here_ · Demo video: _add link_ · Benchmark: `/bench` on the live app
+> **Live demo:** https://hisaabmitra-lilac.vercel.app · **Benchmark:** https://hisaabmitra-lilac.vercel.app/bench · **Deck:** https://hisaabmitra-lilac.vercel.app/deck · **Demo video:** _link to be added_
 
 ---
 
@@ -46,7 +46,7 @@ Following IIT Madras CeRAI's *Frugal AI Framework for India* (arXiv 2611.27189):
 ```
 
 - **AI is used once per bill**, only for reading. GST maths, matching, due dates and planning are deterministic, explainable and tested (42 unit tests).
-- **Cost:** about $0.003 (₹0.25) per bill on Gemini 3.5 Flash-Lite via Vercel AI Gateway, from the measured token counts on `/bench`.
+- **Cost:** estimated at about ₹0.2 per bill on Gemini 3.5 Flash-Lite (around 1,500 input and 800 output tokens at $0.30 / $2.50 per million tokens). `/bench` measures the real figure from token counts.
 - **Stack:** Next.js 16 (App Router, TypeScript), Tailwind, zod, Gemini (`@google/genai`, or Vercel AI Gateway through the `ai` SDK), Supabase Postgres, Vercel, vitest.
 
 ## Security: confirm before filing, and prompt-injection defence
@@ -66,7 +66,9 @@ cp .env.example .env.local   # add GEMINI_API_KEY, and optionally SUPABASE_URL /
 npm run dev                  # http://localhost:3000
 npm test                     # 42 unit tests
 ```
-Without Supabase settings, data is kept in memory. Without `GEMINI_API_KEY`, bill reading uses Vercel AI Gateway (`AI_GATEWAY_API_KEY` locally, or automatically on a Vercel deployment). The database schema is in [`supabase/migrations`](supabase/migrations).
+Without Supabase settings, data is kept in memory. Without `GEMINI_API_KEY`, bill reading falls back to Vercel AI Gateway: locally it needs `AI_GATEWAY_API_KEY`, and on a Vercel deployment it authenticates automatically but only works once the Vercel team has a card on file. The database schema is in [`supabase/migrations`](supabase/migrations).
+
+The submission deck is the `/deck` page. It uses the official Build 2036 template artwork. To export it, open the page in Chrome, choose Print, then Save as PDF with margins set to none and background graphics on. To fill in the demo video link and benchmark results, edit `src/content/deck.ts` and `src/content/benchmark.ts`.
 
 ## Benchmark
 `/bench` sends 30 synthetic bills (printed, handwritten-style and Hindi + English, 3 with hidden instructions) through the live API and scores every field against the known values. Results are in [`docs/benchmark.md`](docs/benchmark.md). These are rendered bills, not camera photos, so real-world accuracy will be lower.
