@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
@@ -9,4 +9,10 @@
 body {
   background: #f6f7f5;
   color: #18181b;
+}
+
+/* A visible focus ring for keyboard users on anything focusable. */
+:focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 2px;
 }
