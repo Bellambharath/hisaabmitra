@@ -3,6 +3,7 @@ import { invoiceKey, reconcile, returnSummary, setOff, taxTotal } from "./gst-re
 import { parseGstr2b } from "./gstr2b";
 import { seedWorkspace } from "./workspace";
 import { MemoryStore } from "./store";
+import type { LedgerEntry, Workspace } from "./types";
 import { randomUUID } from "node:crypto";
 
 const TODAY = "2026-11-29";
@@ -70,6 +71,93 @@ describe("setOff (CGST Act s.49, rule 88A)", () => {
     // ₹110 of credit against ₹140 of tax: ₹30 of IGST is left to pay in cash
     expect(r.paidByCredit).toEqual({ igst: 70, cgst: 20, sgst: 20, cess: 0 });
     expect(r.cashPayable).toEqual({ igst: 30, cgst: 0, sgst: 0, cess: 0 });
+  });
+  it("spends leftover IGST credit where own credit falls short, so no cash is due (reviewer case)", () => {
+    // One Gujarat purchase (IGST credit) plus local purchases; local sales only.
+    const r = setOff({ igst: 0, cgst: 100, sgst: 100, cess: 0 }, { igst: 100, cgst: 50, sgst: 50, cess: 0 });
+    expect(r.cashPayable).toEqual({ igst: 0, cgst: 0, sgst: 0, cess: 0 });
+    expect(r.creditLeft).toEqual({ igst: 0, cgst: 0, sgst: 0, cess: 0 });
+    expect(r.paidByCredit).toEqual({ igst: 0, cgst: 100, sgst: 100, cess: 0 });
+  });
+  it("splits too little IGST credit by shortfall and uses all own credit", () => {
+    // Shortfalls: CGST 100-80 = 20, SGST 100-20 = 80. IGST 60 covers CGST 20 and SGST 40.
+    const r = setOff({ igst: 0, cgst: 100, sgst: 100, cess: 0 }, { igst: 60, cgst: 80, sgst: 20, cess: 0 });
+    expect(r.cashPayable).toEqual({ igst: 0, cgst: 0, sgst: 40, cess: 0 });
+    expect(taxTotal(r.cashPayable)).toBe(40);
+    expect(r.creditLeft).toEqual({ igst: 0, cgst: 0, sgst: 0, cess: 0 });
+  });
+  it("uses IGST credit in full before any CGST or SGST credit (rule 88A)", () => {
+    // IGST credit is more than the shortfalls: the rest still goes before own credit, CGST first.
+    const r = setOff({ igst: 10, cgst: 100, sgst: 100, cess: 0 }, { igst: 150, cgst: 90, sgst: 90, cess: 0 });
+    expect(r.creditLeft.igst).toBe(0);
+    expect(r.cashPayable).toEqual({ igst: 0, cgst: 0, sgst: 0, cess: 0 });
+    // 10 on IGST, 10 + 10 on the shortfalls, then the remaining 120 on CGST (90) and SGST (30)
+    expect(r.creditLeft).toEqual({ igst: 0, cgst: 90, sgst: 30, cess: 0 });
+  });
+});
+
+const find = (ws: Workspace, invoiceNo: string) => ws.entries.find((e) => e.invoiceNo === invoiceNo)!;
+const exclude = (ws: Workspace, invoiceNo: string): LedgerEntry[] =>
+  ws.entries.map((e) => (e.invoiceNo === invoiceNo ? { ...e, status: "excluded" as const } : e));
+
+describe("bills left out of the books (excluded)", () => {
+  it("drops an excluded purchase from the recon rows and ITC in books", async () => {
+    const ws = await demo();
+    const before = reconcile(ws.entries, ws.gstr2b, PERIOD);
+    const p = find(ws, "NPI/2026/3318"); // Narmada, missing in 2B
+    const r = reconcile(exclude(ws, "NPI/2026/3318"), ws.gstr2b, PERIOD);
+    expect(r.rows.some((x) => x.entryId === p.id)).toBe(false);
+    expect(r.rows).toHaveLength(before.rows.length - 1);
+    expect(r.itcInBooks.igst).toBe(before.itcInBooks.igst - 3726);
+    expect(r.itcRecoverable).toBe(107.5);
+  });
+
+  it("turns an excluded bill's GSTR-2B record into a missing-in-books row", async () => {
+    const ws = await demo();
+    const p = find(ws, "SBO/26-27/0412"); // Balaji, matched
+    const r = reconcile(exclude(ws, "SBO/26-27/0412"), ws.gstr2b, PERIOD);
+    expect(r.rows.some((x) => x.entryId === p.id)).toBe(false);
+    expect(r.rows.filter((x) => x.status === "missing_in_books").map((x) => x.supplierName)).toContain("Shree Balaji Oil Mills");
+    expect(taxTotal(r.itcClaimable)).toBe(4180.5 - 1152);
+  });
+
+  it("drops an excluded sale from output tax", async () => {
+    const ws = await demo();
+    const s = ws.entries.find((e) => e.kind === "sale" && e.partyName === "Orange City Retail")!;
+    const sum = returnSummary(ws.entries.map((e) => (e.id === s.id ? { ...e, status: "excluded" as const } : e)), ws.gstr2b, PERIOD);
+    expect(sum.outputTax.igst).toBe(0);
+    expect(taxTotal(sum.outputTax)).toBe(16734.5 - 7977);
+  });
+
+  it("excluding the tricky bill clears the blocker and keeps ₹12,554 cash", async () => {
+    const ws = await demo();
+    const s = returnSummary(exclude(ws, "QS-0091"), ws.gstr2b, PERIOD);
+    expect(s.blockers).toEqual([]);
+    expect(s.recon.itcAtRisk).toBe(3833.5);
+    expect(s.recon.itcRecoverable).toBe(3833.5);
+    expect(s.recon.itcBlocked).toBe(0);
+    expect(taxTotal(s.recon.itcClaimable)).toBe(4180.5);
+    expect(s.netCash).toBe(12554);
+    expect(s.recon.rows).toHaveLength(6);
+  });
+});
+
+describe("returnSummary with unreadable dates", () => {
+  it("blocks filing while a live bill has no valid date, and ignores excluded ones", async () => {
+    const ws = await demo();
+    const p = find(ws, "KAF-98");
+    const undated = ws.entries.map((e) => (e.id === p.id ? { ...e, invoiceDate: null } : e));
+    const s = returnSummary(undated, ws.gstr2b, PERIOD);
+    expect(s.blockers.some((b) => /1 bill\(s\) have no readable date/.test(b))).toBe(true);
+    const left = returnSummary(undated.map((e) => (e.id === p.id ? { ...e, status: "excluded" as const } : e)), ws.gstr2b, PERIOD);
+    expect(left.blockers.some((b) => /no readable date/.test(b))).toBe(false);
+  });
+
+  it("counts a stored date that is not a real calendar date as unreadable", async () => {
+    const ws = await demo();
+    const p = find(ws, "KAF-98");
+    const s = returnSummary(ws.entries.map((e) => (e.id === p.id ? { ...e, invoiceDate: "2026-11-31" } : e)), ws.gstr2b, PERIOD);
+    expect(s.blockers.some((b) => /no readable date/.test(b))).toBe(true);
   });
 });
 

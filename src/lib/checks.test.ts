@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BillExtraction } from "./bill-schema";
-import { itcRisk, runChecks } from "./checks";
+import { inr, itcRisk, runChecks } from "./checks";
 import { gstinCheckChar } from "./gstin";
 
 const gstin = (first14: string) => first14 + gstinCheckChar(first14);
@@ -54,6 +54,26 @@ describe("runChecks", () => {
   it("catches a misread grand total but tolerates rupee round-off", () => {
     expect(status(bill({ total: 5850 }), "grand_total")).toBe("fail");
     expect(status(bill({ total: 5250.4 }), "grand_total")).toBe("pass");
+  });
+
+  it("writes amounts in check details as rupees with Indian grouping", () => {
+    const detail = (b: BillExtraction, id: string) => runChecks(b).find((c) => c.id === id)?.detail;
+    expect(detail(bill({ total: 5850 }), "grand_total")).toBe("computed ₹5,250 vs printed ₹5,850");
+    const big = bill({
+      line_items: [{ description: "Toor dal 30 kg bag", hsn_sac: "0713", quantity: 25, unit: "bag", rate: 4100.5, amount: 102512.5, gst_rate: 5 }],
+      taxable_value: 102512.5, cgst: 2562.81, sgst: 2562.81, total: 107638,
+    });
+    expect(detail(big, "items_sum")).toBe("items ₹1,02,512.50 vs ₹1,02,512.50");
+    expect(detail(big, "grand_total")).toBe("computed ₹1,07,638.12 vs printed ₹1,07,638");
+  });
+});
+
+describe("inr", () => {
+  it("groups digits the Indian way and shows paise only when present", () => {
+    expect(inr(100695)).toBe("₹1,00,695");
+    expect(inr(1552.5)).toBe("₹1,552.50");
+    expect(inr(0)).toBe("₹0");
+    expect(inr(5250.004)).toBe("₹5,250");
   });
 
   it("expects IGST on inter-state bills", () => {

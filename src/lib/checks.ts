@@ -16,6 +16,12 @@ const close = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= to
 // Indian bills round to the rupee; allow ₹1 or 0.5%, whichever is larger.
 const tol = (n: number) => Math.max(1, Math.abs(n) * 0.005);
 const sum = (xs: (number | null)[]) => xs.reduce<number>((s, x) => s + (x ?? 0), 0);
+/** "₹1,00,695" or "₹1,552.50": rupees with Indian digit grouping, paise only when there are any. */
+export const inr = (x: number) => {
+  const r = Math.round(x * 100) / 100;
+  const paise = Number.isInteger(r) ? 0 : 2;
+  return `₹${r.toLocaleString("en-IN", { minimumFractionDigits: paise, maximumFractionDigits: 2 })}`;
+};
 
 export function runChecks(bill: BillExtraction): Check[] {
   const checks: Check[] = [];
@@ -59,7 +65,7 @@ export function runChecks(bill: BillExtraction): Check[] {
       id: "items_sum",
       label: "Line items add up",
       status: close(lineTotal, target, tol(target)) ? "pass" : "fail",
-      detail: `items ₹${lineTotal.toFixed(2)} vs ₹${target.toFixed(2)}`,
+      detail: `items ${inr(lineTotal)} vs ${inr(target)}`,
     });
   }
 
@@ -72,7 +78,7 @@ export function runChecks(bill: BillExtraction): Check[] {
       id: "grand_total",
       label: "Taxes add up to the total",
       status: close(computed, bill.total, tol(bill.total)) ? "pass" : "fail",
-      detail: `computed ₹${computed.toFixed(2)} vs printed ₹${bill.total.toFixed(2)}`,
+      detail: `computed ${inr(computed)} vs printed ${inr(bill.total)}`,
     });
   }
 

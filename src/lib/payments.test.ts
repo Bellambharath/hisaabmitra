@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { msmeInterest, paymentLimit, paymentStatus } from "./payments";
+import { BANK_RATE_PERCENT, msmeInterest, parseBankRate, paymentBook, paymentLimit, paymentStatus } from "./payments";
 import type { LedgerEntry } from "./types";
 
 const entry = (o: Partial<LedgerEntry>): LedgerEntry => ({
@@ -40,6 +40,65 @@ describe("paymentStatus", () => {
     expect(s.state).toBe("paid");
     expect(s.overdueDays).toBe(10);
   });
+});
+
+describe("paymentStatus with bad dates (never throws)", () => {
+  it("is not covered, with a plain reason, when the start date is not a real date", () => {
+    for (const invoiceDate of ["2026-13-05", "2026-11-31", "30/11/2026", null]) {
+      const s = paymentStatus(entry({ invoiceDate }), "2026-11-29");
+      expect(s.state).toBe("not_covered");
+      expect(s.message).toBe("No valid date to start the clock from.");
+    }
+    expect(paymentStatus(entry({ acceptedOn: "2026-02-30" }), "2026-11-29").state).toBe("not_covered");
+  });
+  it("does not throw on a misread paid date", () => {
+    const s = paymentStatus(entry({ paidOn: "2026-10-45" }), "2026-11-29");
+    expect(s.state).toBe("paid");
+    expect(s.overdueDays).toBe(0);
+  });
+  it("paymentBook survives a ledger with garbled dates", () => {
+    const entries = [entry({ id: "a", invoiceDate: "2026-13-05" }), entry({ id: "b", invoiceDate: null }), entry({ id: "c" })];
+    const book = paymentBook(entries, "2026-11-29");
+    expect(book.statuses.map((s) => s.entryId)).toEqual(["c"]);
+    expect(book.overdueReceivable).toBe(10500);
+  });
+});
+
+describe("paymentBook coverage", () => {
+  it("drops sales when the owner is not covered (e.g. a trader)", () => {
+    const entries = [entry({ id: "s" }), entry({ id: "p", kind: "purchase", counterpartyIsMSE: true })];
+    expect(paymentBook(entries, "2026-11-29", false).statuses.map((s) => s.entryId)).toEqual(["p"]);
+    expect(paymentBook(entries, "2026-11-29", false).overdueReceivable).toBe(0);
+    expect(paymentBook(entries, "2026-11-29", true).statuses.map((s) => s.kind).sort()).toEqual(["purchase", "sale"]);
+  });
+  it("ignores bills the owner left out of the books", () => {
+    const book = paymentBook([entry({ id: "s", status: "excluded" }), entry({ id: "t" })], "2026-11-29");
+    expect(book.statuses.map((s) => s.entryId)).toEqual(["t"]);
+    expect(book.overdueReceivable).toBe(10500);
+  });
+});
+
+describe("payment messages", () => {
+  it("points an overdue sale to the MSME ODR portal", () => {
+    expect(paymentStatus(entry({}), "2026-11-29").message).toMatch(/file a case on the MSME ODR portal \(odr\.msme\.gov\.in\)\.$/);
+  });
+  it("explains that only Udyam-registered micro/small manufacturers or service providers are covered", () => {
+    expect(paymentStatus(entry({ kind: "purchase" }), "2026-11-29").message).toBe(
+      "Supplier not marked as a Udyam-registered micro/small manufacturer or service provider, so the 45-day rule doesn't apply.",
+    );
+  });
+});
+
+describe("parseBankRate", () => {
+  it("falls back to 5.75 when the setting is missing or not a positive number", () => {
+    expect(parseBankRate(undefined)).toBe(5.75);
+    expect(parseBankRate("abc")).toBe(5.75);
+    expect(parseBankRate("")).toBe(5.75);
+    expect(parseBankRate("-1")).toBe(5.75);
+    expect(parseBankRate("Infinity")).toBe(5.75);
+    expect(parseBankRate("6.25")).toBe(6.25);
+  });
+  it("keeps the module's rate a finite number", () => expect(Number.isFinite(BANK_RATE_PERCENT)).toBe(true));
 });
 
 describe("msmeInterest (s.16: monthly compounding at 3x bank rate)", () => {

@@ -1,3 +1,5 @@
+import { isLive } from "./business";
+import { isValidIsoDate } from "./dates";
 import { normalizeGstin } from "./gstin";
 import { monthOf } from "./ledger";
 import type { Gstr2b, LedgerEntry } from "./types";
@@ -76,9 +78,10 @@ const minHeads = (a: TaxHeads, b: TaxHeads): TaxHeads => ({
  * Matches purchase bills in the books against GSTR-2B for one period and
  * works out how much input tax credit can safely be claimed.
  * Conservative rule: claim only what both the bill and GSTR-2B support.
+ * Bills the owner left out of the books (excluded) are ignored entirely.
  */
 export function reconcile(entries: LedgerEntry[], gstr2b: Gstr2b | null, period: string): ReconResult {
-  const purchases = entries.filter((e) => e.kind === "purchase" && monthOf(e.invoiceDate) === period);
+  const purchases = entries.filter((e) => isLive(e) && e.kind === "purchase" && monthOf(e.invoiceDate) === period);
   const records = (gstr2b?.period === period ? gstr2b.records : []).map((r, i) => ({ r, i, used: false }));
   const rows: ReconRow[] = [];
 
@@ -168,22 +171,29 @@ export interface SetOffResult {
 }
 
 /**
- * Uses input tax credit against output tax in the order the CGST Act allows
- * (s.49 and rule 88A): IGST credit first (IGST, then CGST, then SGST); then CGST
- * credit (CGST, then IGST); then SGST credit (SGST, then IGST). CGST credit can
- * never pay SGST or the other way round. Cess credit only pays cess.
+ * Uses input tax credit against output tax as the CGST Act allows (s.49 and
+ * rule 88A). IGST credit is used in full first: on IGST, and then the remainder
+ * on CGST and SGST "in any order and in any proportion". We spend it where it
+ * saves cash: first on the CGST/SGST that their own credit can't cover, then
+ * any left on CGST, then SGST. Only then CGST credit (CGST, then IGST) and SGST
+ * credit (SGST, then IGST). CGST credit can never pay SGST or the other way
+ * round. Cess credit only pays cess.
  */
 export function setOff(liability: TaxHeads, credit: TaxHeads): SetOffResult {
   const due = { ...liability };
   const left = { ...credit };
   const paid = zero();
-  const spend = (from: keyof TaxHeads, to: keyof TaxHeads) => {
-    const amt = Math.min(left[from], due[to]);
+  const spend = (from: keyof TaxHeads, to: keyof TaxHeads, cap = Infinity) => {
+    const amt = Math.max(0, Math.min(left[from], due[to], cap));
     left[from] -= amt;
     due[to] -= amt;
     paid[to] += amt;
   };
-  spend("igst", "igst"); spend("igst", "cgst"); spend("igst", "sgst");
+  spend("igst", "igst");
+  const needC = Math.max(0, due.cgst - left.cgst);
+  const needS = Math.max(0, due.sgst - left.sgst);
+  spend("igst", "cgst", needC); spend("igst", "sgst", needS);
+  spend("igst", "cgst"); spend("igst", "sgst");
   spend("cgst", "cgst"); spend("cgst", "igst");
   spend("sgst", "sgst"); spend("sgst", "igst");
   spend("cess", "cess");
@@ -202,13 +212,17 @@ export interface ReturnSummary {
 
 /** GSTR-3B style figures for a period: sales tax minus the ITC that is safe to claim. */
 export function returnSummary(entries: LedgerEntry[], gstr2b: Gstr2b | null, period: string): ReturnSummary {
-  const sales = entries.filter((e) => e.kind === "sale" && monthOf(e.invoiceDate) === period);
+  const live = entries.filter(isLive);
+  const sales = live.filter((e) => e.kind === "sale" && monthOf(e.invoiceDate) === period);
   const outputTax = round(sales.reduce((s, e) => add(s, heads(e)), zero()));
-  const recon = reconcile(entries, gstr2b, period);
+  const recon = reconcile(live, gstr2b, period);
   const so = setOff(outputTax, recon.itcClaimable);
   const blockers: string[] = [];
-  const review = entries.filter((e) => e.status === "needs_review" && monthOf(e.invoiceDate) === period);
+  const review = live.filter((e) => e.status === "needs_review" && monthOf(e.invoiceDate) === period);
   if (review.length) blockers.push(`${review.length} bill(s) for ${period} need your review first`);
+  // A bill with no readable date belongs to no month, so it would silently drop out of every return.
+  const undated = live.filter((e) => !isValidIsoDate(e.invoiceDate));
+  if (undated.length) blockers.push(`${undated.length} bill(s) have no readable date; fix or leave them out before filing`);
   if (!gstr2b || gstr2b.period !== period) blockers.push(`GSTR-2B for ${period} is not loaded, so ITC can't be checked`);
   return {
     period,

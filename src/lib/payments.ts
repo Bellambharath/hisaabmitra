@@ -1,3 +1,5 @@
+import { isLive } from "./business";
+import { isValidIsoDate } from "./dates";
 import type { LedgerEntry } from "./types";
 
 // MSMED Act 2006, s.15: a buyer must pay a micro or small supplier within the
@@ -9,8 +11,14 @@ import type { LedgerEntry } from "./types";
 
 export const MAX_AGREED_DAYS = 45;
 export const NO_AGREEMENT_DAYS = 15;
+export const DEFAULT_BANK_RATE_PERCENT = 5.75;
+/** Reads the bank rate setting; anything that isn't a positive number falls back to the default. */
+export function parseBankRate(raw: string | undefined): number {
+  const x = raw == null || raw.trim() === "" ? NaN : Number(raw);
+  return Number.isFinite(x) && x > 0 ? x : DEFAULT_BANK_RATE_PERCENT;
+}
 /** RBI bank rate in percent. Bank rate = MSF rate = repo (5.50% from Oct 2026) + 0.25. */
-export const BANK_RATE_PERCENT = Number(process.env.NEXT_PUBLIC_BANK_RATE_PERCENT ?? 5.75);
+export const BANK_RATE_PERCENT = parseBankRate(process.env.NEXT_PUBLIC_BANK_RATE_PERCENT);
 
 const DAY = 86_400_000;
 const toDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -60,14 +68,19 @@ export function paymentStatus(entry: LedgerEntry, today: string, ownerIsMse = tr
   const covered = entry.kind === "sale" ? ownerIsMse : entry.counterpartyIsMSE;
   const start = entry.acceptedOn ?? entry.invoiceDate;
   const limit = paymentLimit(entry.agreedCreditDays);
+  const notCovered = (message: string): PaymentStatus =>
+    ({ ...base, state: "not_covered", covered: false, dueDate: null, daysLeft: null, overdueDays: 0, interest: 0, basis: "", message });
 
-  if (!covered || !start) {
-    return { ...base, state: "not_covered", covered: false, dueDate: null, daysLeft: null, overdueDays: 0, interest: 0, basis: "",
-      message: entry.kind === "purchase" ? "Supplier not marked as a micro/small enterprise, so the 45-day rule doesn't apply." : "No date to start the clock from." };
+  if (!covered) {
+    return notCovered(entry.kind === "purchase"
+      ? "Supplier not marked as a Udyam-registered micro/small manufacturer or service provider, so the 45-day rule doesn't apply."
+      : "Your business is not marked as a micro/small manufacturer or service provider, so the MSMED payment rule doesn't cover this sale.");
   }
+  // A misread date must never throw (addDays on "2026-13-05" would) and take the whole workspace down.
+  if (!isValidIsoDate(start) || !isValidIsoDate(today)) return notCovered("No valid date to start the clock from.");
   const dueDate = addDays(start, limit.days);
   if (entry.paidOn) {
-    const late = Math.max(0, daysBetween(dueDate, entry.paidOn));
+    const late = isValidIsoDate(entry.paidOn) ? Math.max(0, daysBetween(dueDate, entry.paidOn)) : 0;
     return { ...base, state: "paid", covered, dueDate, daysLeft: null, overdueDays: late, interest: 0, basis: limit.basis,
       message: late ? `Paid ${late} day(s) late on ${entry.paidOn}.` : `Paid on time (${entry.paidOn}).` };
   }
@@ -81,7 +94,7 @@ export function paymentStatus(entry: LedgerEntry, today: string, ownerIsMse = tr
   let message: string;
   if (entry.kind === "sale") {
     message = state === "overdue"
-      ? `${entry.partyName ?? "Buyer"} is ${overdueDays} day(s) past the legal limit. Interest of about ₹${interest.toLocaleString("en-IN")} has built up at 3× bank rate (s.16). You can send a reminder or file on MSME Samadhaan.`
+      ? `${entry.partyName ?? "Buyer"} is ${overdueDays} day(s) past the legal limit. Interest of about ₹${interest.toLocaleString("en-IN")} has built up at 3× bank rate (s.16). You can send a reminder, or file a case on the MSME ODR portal (odr.msme.gov.in).`
       : `${entry.partyName ?? "Buyer"} must pay by ${dueDate} (${daysLeft} day(s) left).`;
   } else {
     message = state === "overdue"
@@ -91,8 +104,9 @@ export function paymentStatus(entry: LedgerEntry, today: string, ownerIsMse = tr
   return { ...base, state, covered, dueDate, daysLeft, overdueDays, interest, basis: limit.basis, message };
 }
 
+/** Payment-rule view of the live books; entries the owner left out are ignored. */
 export function paymentBook(entries: LedgerEntry[], today: string, ownerIsMse = true) {
-  const statuses = entries.map((e) => paymentStatus(e, today, ownerIsMse)).filter((s) => s.covered);
+  const statuses = entries.filter(isLive).map((e) => paymentStatus(e, today, ownerIsMse)).filter((s) => s.covered);
   const open = statuses.filter((s) => s.state !== "paid");
   const sum = (xs: PaymentStatus[]) => Math.round(xs.reduce((s, x) => s + x.amount, 0) * 100) / 100;
   return {
