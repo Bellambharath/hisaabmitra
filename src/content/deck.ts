@@ -7,5 +7,5 @@ export const DECK = {
   /** Paste the public demo video link (YouTube / Drive) here before exporting. */
   videoUrl: "",
   /** Number of vitest unit tests; the integrator sets the final count. */
-  unitTests: 0,
+  unitTests: 196,
 };

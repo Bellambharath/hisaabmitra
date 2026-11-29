@@ -304,7 +304,7 @@ export default function Deck() {
           </div>
           <p className="mt-1.5 text-[12.5px] text-[#777]">Source: Ministry of MSME, Udyam state-wise dashboard (dashboard.msme.gov.in), read 29 Nov 2026. MP ≈ 6% of India&apos;s 10.26 crore MSMEs.</p>
           <div className="mt-3 grid grid-cols-3 gap-4">
-            <Card icon="💰" title="Credit recovered, fraud blocked">Per business, demo month: ₹3,834 to recover, ₹6,912 suspicious credit blocked, ₹1.0 lakh overdue with about ₹740 interest made visible, for about ₹26 of AI a month.</Card>
+            <Card icon="💰" title="Credit recovered, fraud blocked">Per business, demo month: ₹3,834 to recover, ₹6,912 suspicious credit blocked, ₹1.0 lakh overdue with ₹742.56 interest made visible, for about ₹26 of AI a month.</Card>
             <Card icon="⏱️" title="Paid on time">The 15/45-day rule and 3× bank-rate interest become visible, and a polite reminder is one tap away.</Card>
             <Card icon="🏦" title="Credit-ready by 2036">Clean digital books today become Account Aggregator loan files tomorrow, for units banks can&apos;t see now.</Card>
           </div>
