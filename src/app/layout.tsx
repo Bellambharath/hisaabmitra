@@ -8,7 +8,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 const kalam = Kalam({ variable: "--font-kalam", weight: ["400", "700"], subsets: ["latin", "devanagari"] });
 
 export const metadata: Metadata = {
-  title: "HisaabMitra · AI munim for MSMEs",
+  title: { default: "HisaabMitra · AI munim for MSMEs", template: "%s · HisaabMitra" },
   description: "An agentic back office for India's small businesses: read bills from a photo, check GST against GSTR-2B before filing, track the MSME 45-day payment rule, and approve every filing yourself.",
 };
 
