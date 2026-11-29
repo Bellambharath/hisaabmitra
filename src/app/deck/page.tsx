@@ -57,7 +57,7 @@ function Step({ n, title, sub, ai }: { n: number; title: string; sub: string; ai
 export default function Deck() {
   const b = BENCHMARK;
   return (
-    <div className={`${poppins.className} deck flex flex-col items-center gap-6 bg-[#ddd] py-6 print:gap-0 print:bg-white print:py-0`}>
+    <div className={`${poppins.className} deck flex overflow-x-hidden flex-col items-center gap-6 bg-[#ddd] py-6 print:gap-0 print:bg-white print:py-0`}>
       <style>{`@page { size: 1280px 720px; margin: 0 } @media print { .slide { break-after: page } }`}</style>
 
       {/* 1 */}
@@ -76,9 +76,9 @@ export default function Deck() {
             <p className="text-[25px] font-semibold leading-snug text-[#1f1f1f]">“Low-cost inference combined with agents that hide complexity is the key to massive diffusion.”</p>
             <p className="mt-2 text-[14px] text-[#555]">Nandan Nilekani, India AI Summit 2026 panel, New Delhi (ANI, 20 Feb 2026). On a farmer or small producer using an agent in their own language: “then suddenly this is inclusion at a massive scale”.</p>
           </blockquote>
-          <p className="mt-5 text-[19px] leading-snug text-[#2a2a2a]"><b>HisaabMitra is that agent for a small producer&apos;s back office.</b> A micro wholesaler in Indore photographs a bill, printed or handwritten, Hindi or English. HisaabMitra keeps the books, checks GST against GSTR-2B <i>before</i> filing, chases late payments under the MSME 45-day rule, and prepares the return and reminders, but only after the owner taps <b>Approve</b>.</p>
+          <p className="mt-5 text-[19px] leading-snug text-[#2a2a2a]"><b>HisaabMitra is that agent for a small producer&apos;s back office.</b> A micro namkeen and masala maker in Indore photographs a bill, printed or handwritten, Hindi or English. HisaabMitra keeps the books, checks GST against GSTR-2B <i>before</i> filing, chases late payments under the MSME 45-day rule, and prepares the return and reminders, but only after the owner taps <b>Approve</b>.</p>
           <div className="mt-5 grid grid-cols-4 gap-3 text-center">
-            {[["1", "AI call per bill (reading only)"], ["100%", "of GST maths in plain, tested code"], ["0", "filings or messages without approval"], ["42", "unit tests, incl. a tricky-bill attack"]].map(([k, v]) => (
+            {[["1", "AI call per bill (reading only)"], ["100%", "of GST maths in plain, tested code"], ["0", "filings or messages without approval"], [String(DECK.unitTests), "unit tests, incl. a tricky-bill attack"]].map(([k, v]) => (
               <div key={v} className="rounded-2xl border border-[#eee] bg-[#fafafa] p-3"><p className="text-[30px] font-bold" style={{ color: RED }}>{k}</p><p className="text-[13px] text-[#555]">{v}</p></div>
             ))}
           </div>
@@ -91,7 +91,7 @@ export default function Deck() {
           <div className="grid grid-cols-3 gap-4">
             <Card icon="🔍" title="How is it different?">
               <ul className="list-disc space-y-1.5 pl-4">
-                <li>Accounting and billing apps expect <b>typed entries</b>, in English, at a desk.</li>
+                <li>Vyapar, Khatabook and Tally record what you type; HisaabMitra starts from a photo and checks GSTR-2B before you file.</li>
                 <li>GSTR-2B reconciliation tools are built for CAs and run <b>after</b> the books are made.</li>
                 <li>HisaabMitra starts from a <b>photo</b> (even handwritten Hindi) and checks <b>before filing</b>.</li>
                 <li>It also enforces the <b>MSMED Act payment rule</b>, which most tools ignore.</li>
@@ -102,7 +102,7 @@ export default function Deck() {
                 <li>Flags ITC at risk: supplier under-reported, never filed, wrong GSTIN, cash memo.</li>
                 <li>Claims only what bill and GSTR-2B both support; cash tax uses the legal set-off order.</li>
                 <li>Due dates under s.15 (15 days, or agreed days capped at 45) with s.16 interest at 3× bank rate.</li>
-                <li>Drafts filing figures, CA pack and Hindi payment reminders for approval.</li>
+                <li>Drafts filing figures, CA pack and payment reminders in Hindi (Devanagari) + Hinglish for approval.</li>
               </ul>
             </Card>
             <Card icon="⭐" title="USP">
@@ -128,7 +128,7 @@ export default function Deck() {
             <Card icon="✋" title="Confirm before filing">Agent proposes GSTR-3B figures, CA pack, reminders. Nothing runs until the owner approves; the database enforces it.</Card>
             <Card icon="🛡️" title="Tricky-bill shield">Text on a bill that tries to instruct the AI is copied out, flagged, held for review and kept out of the return.</Card>
           </div>
-          <p className="mt-4 text-[14px] text-[#666]">Mobile-first web app; reads Hindi and English bills; payment reminders drafted in Hindi. Every browser gets its own private workspace (row-level security).</p>
+          <p className="mt-4 text-[14px] text-[#666]">Mobile-first web app; reads Hindi and English bills; payment reminders drafted in Hindi and Hinglish, shown before you approve. Every browser gets its own private workspace (row-level security).</p>
         </Body>
       </Slide>
 
@@ -194,7 +194,7 @@ export default function Deck() {
           <div className="grid grid-cols-3 gap-4">
             <Card icon="🧠" title="AI">Google Gemini 3.5 Flash-Lite (vision, structured JSON) via @google/genai or Vercel AI Gateway (AI SDK v7)</Card>
             <Card icon="⚛️" title="App">Next.js 16 (App Router, TypeScript), React 19, Tailwind CSS 4, mobile-first PWA</Card>
-            <Card icon="🧮" title="Logic">Plain TypeScript modules + zod 4 validation; vitest (42 tests)</Card>
+            <Card icon="🧮" title="Logic">Plain TypeScript modules + zod 4 validation; vitest ({DECK.unitTests} tests)</Card>
             <Card icon="🗄️" title="Data">Supabase Postgres (Mumbai): RLS policies, plpgsql approval trigger, SQL migrations</Card>
             <Card icon="☁️" title="Hosting">Vercel (functions in bom1), GitHub (public repo)</Card>
             <Card icon="🇮🇳" title="India stack fit">GSTR-2B JSON (GST portal), GSTIN, MSMED Act 2006, WhatsApp; roadmap: Account Aggregator, ONDC</Card>
@@ -208,7 +208,7 @@ export default function Deck() {
           <div className="grid grid-cols-2 gap-5">
             <Card icon="🧾" title="AI cost per bill">
               {b ? <p>Measured on the live 30-bill benchmark with {b.model}: <b>≈ ₹{b.avg_cost_inr} per bill</b> (about 1,500 input + 500 output tokens), ₹85 per $.</p> :<p>Estimated <b>≈ ₹0.2 per bill</b>: ~1,500 input + ~800 output tokens at Gemini 3.5 Flash-Lite list price ($0.30 / $2.50 per million tokens, Vercel AI Gateway, 29 Nov 2026), ₹85 per $.</p>}
-              <p className="mt-2">A wholesaler with 150 bills a month ≈ <b>₹{b ? Math.round(150 * Number(b.avg_cost_inr)) : 30}/month</b> of AI.</p>
+              <p className="mt-2">A small manufacturer with 150 bills a month ≈ <b>₹{b ? Math.round(150 * Number(b.avg_cost_inr)) : 30}/month</b> of AI.</p>
             </Card>
             <Card icon="☁️" title="Platform">
               <p><b>Pilot (hundreds of shops):</b> Vercel Hobby + Supabase Free tiers, ₹0 platform cost.</p>
@@ -224,8 +224,8 @@ export default function Deck() {
       <Slide title="Snapshots of the prototype">
         <div className="absolute flex justify-center gap-10" style={{ left: 44, right: 44, top: 150 }}>
           <Phone src="/deck/shot-tricky.png" caption="Tricky bill: hidden AI instructions flagged; fake GSTIN fails; held for review" />
-          <Phone src="/deck/shot-filing-proposed.png" caption="After review: GSTR-3B proposal (₹12,554 cash, ₹4,180.50 ITC) waits for approval" />
-          <Phone src="/deck/shot-approvals-done.png" caption="Approved reminder prepared in Hindi; sent only from the owner's WhatsApp" />
+          <Phone src="/deck/shot-filing-proposed.png" caption="After the owner leaves out the tricky bill: GSTR-3B proposal (₹12,554 cash, ₹4,180.50 ITC) waits for approval" />
+          <Phone src="/deck/shot-approvals-done.png" caption="Reminder shown in Hindi before approval; sent only from the owner's WhatsApp" />
         </div>
       </Slide>
 
@@ -257,8 +257,8 @@ export default function Deck() {
                 <li>Another workspace → <b>0 rows</b> visible (RLS).</li>
               </ul>
             </Card>
-            <Card icon="🧮" title="GST & payment logic: 42 unit tests, all passing">
-              <p>Demo month: 7 GSTR-2B rows → 2 matched, 1 mismatch, 1 not filed by supplier, 1 missing in books, 1 no-ITC, 1 held; <b>₹10,745.50 ITC</b> held back before filing. Set-off order, s.15 limits (15 / 45 days) and s.16 compounding verified.</p>
+            <Card icon="🧮" title={`GST & payment logic: ${DECK.unitTests} unit tests, all passing`}>
+              <p>Demo month: 7 GSTR-2B rows → 2 matched, 1 mismatch, 1 not filed by supplier, 1 missing in books, 1 no-ITC, 1 held; <b>₹10,745.50 ITC</b> held back before filing: ₹3,833.50 recoverable from 2 suppliers, ₹6,912 blocked from a suspicious bill. Set-off order, s.15 limits (15 / 45 days) and s.16 compounding verified.</p>
             </Card>
           </div>
         </Body>
@@ -276,7 +276,7 @@ export default function Deck() {
           <div className="mt-5 grid grid-cols-3 gap-4">
             <Card icon="📨" title="WhatsApp Business channel">Send bills on WhatsApp; approvals as WhatsApp buttons.</Card>
             <Card icon="🏛️" title="Direct filing via a GSP">Submit GSTR-3B through a licensed GST Suvidha Provider, still behind owner approval.</Card>
-            <Card icon="🧪" title="Field pilot in Indore">Real bill photos from Siyaganj traders to measure accuracy and ITC recovered.</Card>
+            <Card icon="🧪" title="Field pilot in Indore">Real bill photos from Indore&apos;s small manufacturers to measure accuracy and ITC recovered.</Card>
           </div>
         </Body>
       </Slide>
@@ -290,7 +290,7 @@ export default function Deck() {
             <p><span className="inline-block w-[210px] font-semibold">Live prototype</span><span className="text-[#c00]">{DECK.liveUrl}</span></p>
             <p><span className="inline-block w-[210px] font-semibold">Benchmark</span><span className="text-[#c00]">{DECK.liveUrl}/bench</span></p>
           </div>
-          <p className="mt-8 text-[15px] text-[#666]">Demo uses a synthetic business (Annapurna Traders, Indore); all GSTINs and names are made up.</p>
+          <p className="mt-8 text-[15px] text-[#666]">Demo uses a synthetic business (Annapurna Foods, Indore); all GSTINs and names are made up.</p>
         </Body>
       </Slide>
 
@@ -304,7 +304,7 @@ export default function Deck() {
           </div>
           <p className="mt-1.5 text-[12.5px] text-[#777]">Source: Ministry of MSME, Udyam state-wise dashboard (dashboard.msme.gov.in), read 29 Nov 2026. MP ≈ 6% of India&apos;s 10.26 crore MSMEs.</p>
           <div className="mt-3 grid grid-cols-3 gap-4">
-            <Card icon="💰" title="Working capital back">ITC that would be lost to supplier mismatches is caught before filing, every month.</Card>
+            <Card icon="💰" title="Credit recovered, fraud blocked">Per business, demo month: ₹3,834 to recover, ₹6,912 suspicious credit blocked, ₹1.0 lakh overdue with about ₹740 interest made visible, for about ₹26 of AI a month.</Card>
             <Card icon="⏱️" title="Paid on time">The 15/45-day rule and 3× bank-rate interest become visible, and a polite reminder is one tap away.</Card>
             <Card icon="🏦" title="Credit-ready by 2036">Clean digital books today become Account Aggregator loan files tomorrow, for units banks can&apos;t see now.</Card>
           </div>

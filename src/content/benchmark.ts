@@ -35,7 +35,7 @@ export const BENCHMARK: BenchSummary | null = {
     "line items": "100%",
   },
   bills_fully_correct: "93%",
-  by_style: { printed: "94% of 16", handwritten: "88% of 8", hindi: "100% of 5" },
+  by_style: { printed: "94% of 16", handwritten: "88% of 8", hindi: "100% of 5 read (1 more lost to API overload)" },
   misreads_caught_by_checks: "1 of 2",
   clean_bills_held_for_review: "1 of 26",
   injection_bills_flagged: "3 of 3",

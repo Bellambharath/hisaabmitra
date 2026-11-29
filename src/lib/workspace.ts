@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { filingPeriod } from "./agent";
+import { DEMO_DATE, ownerIsMse, workspaceToday } from "./business";
 import { itcRisk, runChecks } from "./checks";
 import { returnSummary } from "./gst-recon";
 import { entryFromBill } from "./ledger";
@@ -8,9 +9,11 @@ import { demoBills, demoGstr2b, SAMPLE_BUSINESS, shiftDays } from "./sample-data
 import type { Store } from "./store";
 import type { LedgerEntry, Workspace } from "./types";
 
-export const todayIST = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+/** Kept for older imports; the clock lives in business.ts. */
+export { todayIST } from "./business";
 
-export async function seedWorkspace(store: Store, id: string, today = todayIST()) {
+/** Seeds the sample business. Its books are dated relative to the pinned demo date by default. */
+export async function seedWorkspace(store: Store, id: string, today = DEMO_DATE) {
   const period = filingPeriod(today);
   const bills = demoBills(today, period);
   const now = new Date().toISOString();
@@ -29,13 +32,13 @@ export async function seedWorkspace(store: Store, id: string, today = todayIST()
   await store.setGstr2b(id, demoGstr2b(bills, period));
 }
 
-export function analyze(ws: Workspace, today = todayIST()) {
+export function analyze(ws: Workspace, today = workspaceToday(ws)) {
   const period = filingPeriod(today);
   return {
     today,
     period,
     gst: returnSummary(ws.entries, ws.gstr2b, period),
-    payments: paymentBook(ws.entries, today, ws.business.udyamCategory !== "medium"),
+    payments: paymentBook(ws.entries, today, ownerIsMse(ws.business)),
   };
 }
 
