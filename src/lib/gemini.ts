@@ -49,17 +49,24 @@ export async function readImageAsBill(image: Uint8Array, mimeType: string, instr
       contents: [{ role: "user", parts: [{ inlineData: { mimeType, data: Buffer.from(image).toString("base64") } }, { text: "Extract this bill." }] }],
       config: { systemInstruction: instructions, responseMimeType: "application/json", responseJsonSchema: billJsonSchema(), temperature: 0 },
     });
-    // Model names change over time; fall back to other small models if one is retired.
+    // Model names change and models get busy: retry briefly on overload, and fall
+    // back to other small models if one is retired or still overloaded.
     const candidates = [...new Set([DIRECT_MODEL, "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"])];
+    const retired = (e: unknown) => /not found|404|not supported/i.test(String(e));
+    const busy = (e: unknown) => /503|UNAVAILABLE|high demand|429|RESOURCE_EXHAUSTED|overloaded/i.test(String(e));
     let res: Awaited<ReturnType<typeof request>> | undefined;
     let lastError: unknown;
-    for (const model of candidates) {
-      try {
-        res = await request(model);
-        break;
-      } catch (err) {
-        lastError = err;
-        if (!/not found|404|not supported/i.test(String(err))) throw err;
+    outer: for (const model of candidates) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          res = await request(model);
+          break outer;
+        } catch (err) {
+          lastError = err;
+          if (retired(err)) continue outer;
+          if (!busy(err)) throw err;
+          if (attempt === 0) await new Promise((r) => setTimeout(r, 1200));
+        }
       }
     }
     if (!res) throw lastError instanceof Error ? lastError : new Error("No Gemini model available");
