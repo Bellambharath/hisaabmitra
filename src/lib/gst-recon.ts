@@ -46,6 +46,20 @@ export interface ReconResult {
   itcInBooks: TaxHeads;
   itcClaimable: TaxHeads;
   itcAtRisk: number;
+  /**
+   * Part of itcAtRisk the owner can still get by chasing the supplier: on
+   * value_mismatch and missing_in_2b rows, book tax minus what is claimable now
+   * (the supplier amends or files GSTR-1, and the credit appears in GSTR-2B).
+   */
+  itcRecoverable: number;
+  /**
+   * Part of itcAtRisk that is held back on purpose: the full book tax of
+   * tax-invoice purchases on needs_review rows (unverified or suspicious bills)
+   * and itc_not_available rows (ineligible, or GSTR-2B says no ITC). Non-tax
+   * invoices (cash memos etc.) are not in itcInBooks, so they count here as 0.
+   * Invariant: itcRecoverable + itcBlocked === itcAtRisk (within ₹0.01).
+   */
+  itcBlocked: number;
   counts: Record<ReconStatus, number>;
 }
 
@@ -131,7 +145,18 @@ export function reconcile(entries: LedgerEntry[], gstr2b: Gstr2b | null, period:
   const itcClaimable = round(rows.reduce((s, r) => add(s, r.claimable), zero()));
   const counts = { matched: 0, value_mismatch: 0, missing_in_2b: 0, missing_in_books: 0, itc_not_available: 0, needs_review: 0 } as Record<ReconStatus, number>;
   for (const r of rows) counts[r.status]++;
-  return { period, rows, itcInBooks, itcClaimable, itcAtRisk: r2(taxTotal(itcInBooks) - taxTotal(itcClaimable)), counts };
+  const docType = new Map(purchases.map((e) => [e.id, e.documentType]));
+  let itcRecoverable = 0;
+  let itcBlocked = 0;
+  for (const r of rows) {
+    if (!r.books) continue; // missing_in_books: nothing in the books, so nothing at risk
+    if (r.status === "value_mismatch" || r.status === "missing_in_2b") itcRecoverable += taxTotal(r.books) - taxTotal(r.claimable);
+    else if ((r.status === "needs_review" || r.status === "itc_not_available") && docType.get(r.entryId ?? "") === "tax_invoice") itcBlocked += taxTotal(r.books);
+  }
+  return {
+    period, rows, itcInBooks, itcClaimable, itcAtRisk: r2(taxTotal(itcInBooks) - taxTotal(itcClaimable)),
+    itcRecoverable: r2(itcRecoverable), itcBlocked: r2(itcBlocked), counts,
+  };
 }
 
 export interface SetOffResult {

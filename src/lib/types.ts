@@ -1,6 +1,9 @@
 import type { BillExtraction } from "./bill-schema";
 import type { Check } from "./checks";
 
+/** Udyam activity. Traders are MSMEs only for priority-sector lending, not MSMED Act ch. V (s.15/16). */
+export type UdyamActivity = "manufacturing" | "services" | "trading";
+
 export interface Business {
   name: string;
   gstin: string;
@@ -8,6 +11,8 @@ export interface Business {
   state: string;
   udyamCategory: "micro" | "small" | "medium";
   sector: string;
+  /** Missing means covered (manufacturing or services), so older workspaces keep working. */
+  activity?: UdyamActivity;
   /** True for the built-in demo business, whose data is synthetic. */
   sample: boolean;
 }
@@ -36,8 +41,11 @@ export interface LedgerEntry {
   checks: Check[];
   itcRisk: string | null;
   injection: InjectionFinding[];
-  /** needs_review entries are left out of filing until the owner clears them. */
-  status: "ok" | "needs_review";
+  /**
+   * needs_review entries are left out of filing until the owner clears them.
+   * excluded entries were left out of the books by the owner (see isLive in business.ts).
+   */
+  status: "ok" | "needs_review" | "excluded";
   reviewReasons: string[];
   // MSME payment rule
   acceptedOn: string | null; // date goods/services were accepted; defaults to invoice date
