@@ -21,7 +21,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/actions/[id
       try {
         await store.setActionStatus(wsId, id, body.data.decision === "approve" ? "approved" : "rejected");
       } catch (err) {
-        throw new HttpError(409, err instanceof Error ? err.message : "Cannot change this action");
+        const msg = err instanceof Error ? err.message : "";
+        if (/^action not found/.test(msg)) throw new HttpError(404, "Action not found.");
+        if (/^action status cannot go/.test(msg)) throw new HttpError(409, "This action was already decided. Refresh to see its current state.");
+        console.error(`action ${id}: status change failed`, err); // details stay in the server log
+        throw new HttpError(409, "Could not change this action. Refresh and try again.");
       }
       return snapshot(wsId);
     }

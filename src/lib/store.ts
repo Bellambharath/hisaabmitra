@@ -14,6 +14,19 @@ export interface Store {
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * createWorkspace found the workspace already there (two first loads raced).
+ * Callers treat this as success: the other request is seeding it.
+ */
+export class WorkspaceExistsError extends Error {
+  constructor() {
+    super("workspace exists");
+  }
+}
+
+/** Results are written on execute, and on reject (a superseded proposal records why). */
+const keepsResult = (status: ActionStatus, result: unknown) => status === "executed" || (status === "rejected" && result !== undefined);
+
 // ---------- In-memory store (tests and local runs without Supabase) ----------
 
 const memory = new Map<string, Workspace>();
@@ -24,7 +37,7 @@ export class MemoryStore implements Store {
     return ws ? structuredClone(ws) : null;
   }
   async createWorkspace(id: string, business: Business) {
-    if (memory.has(id)) throw new Error("workspace exists");
+    if (memory.has(id)) throw new WorkspaceExistsError();
     memory.set(id, { id, business, entries: [], gstr2b: null, actions: [] });
   }
   private ws(id: string) {
@@ -54,7 +67,9 @@ export class MemoryStore implements Store {
     assertTransition(a.status, status);
     a.status = status;
     const now = new Date().toISOString();
-    if (status === "executed") { a.executedAt = now; a.result = result ?? null; } else a.decidedAt = now;
+    if (status === "executed") a.executedAt = now;
+    else a.decidedAt = now;
+    if (keepsResult(status, result)) a.result = result ?? null;
     return structuredClone(a);
   }
 }
@@ -104,6 +119,7 @@ export class SupabaseStore implements Store {
 
   async createWorkspace(id: string, business: Business) {
     const { error } = await this.db(id).from("workspaces").insert({ id, business });
+    if (error?.code === "23505") throw new WorkspaceExistsError(); // unique violation: a parallel first load created it
     if (error) throw new Error(error.message);
   }
 
@@ -138,7 +154,7 @@ export class SupabaseStore implements Store {
     if (!current.data) throw new Error("action not found");
     assertTransition(current.data.status as ActionStatus, status);
     const patch: Record<string, unknown> = { status };
-    if (status === "executed") patch.result = result ?? null;
+    if (keepsResult(status, result)) patch.result = result ?? null;
     const { data, error } = await db.from("actions").update(patch).eq("id", actionId).eq("workspace_id", id).eq("status", current.data.status).select("*").single();
     if (error) throw new Error(error.message);
     return fromRow(data as ActionRow);

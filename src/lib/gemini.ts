@@ -35,6 +35,9 @@ export interface ModelRead {
   costUsd: number;
 }
 
+/** True for an overloaded, rate-limited or timed-out model call (the kind worth retrying later). */
+export const isBusyError = (e: unknown) => /503|UNAVAILABLE|high demand|429|RESOURCE_EXHAUSTED|overloaded|abort|timeout/i.test(String(e));
+
 const cost = (input: number, output: number) => (input * PRICE.input + output * PRICE.output) / 1_000_000;
 
 export async function readImageAsBill(image: Uint8Array, mimeType: string, instructions: string): Promise<ModelRead> {
@@ -57,7 +60,7 @@ export async function readImageAsBill(image: Uint8Array, mimeType: string, instr
     // back to other small models if one is retired or still overloaded.
     const candidates = [...new Set([DIRECT_MODEL, "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"])];
     const retired = (e: unknown) => /not found|404|not supported/i.test(String(e));
-    const busy = (e: unknown) => /503|UNAVAILABLE|high demand|429|RESOURCE_EXHAUSTED|overloaded|abort|timeout/i.test(String(e));
+    const busy = isBusyError;
     let res: Awaited<ReturnType<typeof request>> | undefined;
     let lastError: unknown;
     outer: for (const model of candidates) {
