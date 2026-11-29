@@ -42,7 +42,8 @@ export async function readImageAsBill(image: Uint8Array, mimeType: string, instr
   const which = backend();
 
   if (which === "gemini-api") {
-    const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+    // v1beta: system instructions and JSON-schema output aren't enabled on v1 for every key type.
+    const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!, apiVersion: process.env.GEMINI_API_VERSION || "v1beta" });
     const request = (model: string) => client.models.generateContent({
       model,
       contents: [{ role: "user", parts: [{ inlineData: { mimeType, data: Buffer.from(image).toString("base64") } }, { text: "Extract this bill." }] }],
