@@ -47,17 +47,22 @@ export async function readImageAsBill(image: Uint8Array, mimeType: string, instr
     const request = (model: string) => client.models.generateContent({
       model,
       contents: [{ role: "user", parts: [{ inlineData: { mimeType, data: Buffer.from(image).toString("base64") } }, { text: "Extract this bill." }] }],
-      config: { systemInstruction: instructions, responseMimeType: "application/json", responseJsonSchema: billJsonSchema(), temperature: 0 },
+      config: {
+        systemInstruction: instructions, responseMimeType: "application/json", responseJsonSchema: billJsonSchema(), temperature: 0,
+        // A stuck call must not eat the whole 60 s function budget.
+        abortSignal: AbortSignal.timeout(Math.min(20_000, Math.max(5_000, 50_000 - (Date.now() - started)))),
+      },
     });
     // Model names change and models get busy: retry briefly on overload, and fall
     // back to other small models if one is retired or still overloaded.
     const candidates = [...new Set([DIRECT_MODEL, "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"])];
     const retired = (e: unknown) => /not found|404|not supported/i.test(String(e));
-    const busy = (e: unknown) => /503|UNAVAILABLE|high demand|429|RESOURCE_EXHAUSTED|overloaded/i.test(String(e));
+    const busy = (e: unknown) => /503|UNAVAILABLE|high demand|429|RESOURCE_EXHAUSTED|overloaded|abort|timeout/i.test(String(e));
     let res: Awaited<ReturnType<typeof request>> | undefined;
     let lastError: unknown;
     outer: for (const model of candidates) {
       for (let attempt = 0; attempt < 2; attempt++) {
+        if (Date.now() - started > 45_000) break outer; // leave time to answer within the function limit
         try {
           res = await request(model);
           break outer;
