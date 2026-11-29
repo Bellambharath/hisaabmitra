@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
 import { filingPeriod } from "@/lib/agent";
-import { benchBills, demoBills, sampleBillById } from "@/lib/sample-data";
+import { DEMO_DATE } from "@/lib/business";
+import { benchBills, demoBills, missingBill, sampleBillById } from "@/lib/sample-data";
 
-const RENDER_DAY = "2026-11-29";
+const RENDER_DAY = DEMO_DATE;
 
 export function generateStaticParams() {
-  return [...demoBills(RENDER_DAY, filingPeriod(RENDER_DAY)), ...benchBills()].map((b) => ({ id: b.id }));
+  const period = filingPeriod(RENDER_DAY);
+  return [...demoBills(RENDER_DAY, period), missingBill(period), ...benchBills()].map((b) => ({ id: b.id }));
 }
 
 // Renders a synthetic bill so it can be photographed (screenshotted) for the

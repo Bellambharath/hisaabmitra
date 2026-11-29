@@ -1,0 +1,109 @@
+{
+  "chksum": "SAMPLE-NOT-FROM-THE-PORTAL",
+  "data": {
+    "gstin": "23AAQFA4821K1ZE",
+    "rtnprd": "102026",
+    "version": "1.0",
+    "gendt": "14-11-2026",
+    "docdata": {
+      "b2b": [
+        {
+          "ctin": "23ABKFS7310M1ZY",
+          "trdnm": "Shree Balaji Oil Mills",
+          "supfildt": "11-11-2026",
+          "supprd": "102026",
+          "inv": [
+            {
+              "inum": "SBO/26-27/0412",
+              "typ": "R",
+              "dt": "04-10-2026",
+              "val": 24192,
+              "pos": "23",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "txval": 23040,
+              "igst": 0,
+              "cgst": 576,
+              "sgst": 576,
+              "cess": 0
+            }
+          ]
+        },
+        {
+          "ctin": "23AAJFM2295P1ZR",
+          "trdnm": "Malwa Pulses & Grains",
+          "supfildt": "11-11-2026",
+          "supprd": "102026",
+          "inv": [
+            {
+              "inum": "MPG-1187",
+              "typ": "R",
+              "dt": "08-10-2026",
+              "val": 32602.5,
+              "pos": "23",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "txval": 31050,
+              "igst": 0,
+              "cgst": 776.25,
+              "sgst": 776.25,
+              "cess": 0
+            }
+          ]
+        },
+        {
+          "ctin": "23AAMFK9043D1ZF",
+          "trdnm": "Kshipra Agro Foods",
+          "supfildt": "11-11-2026",
+          "supprd": "102026",
+          "inv": [
+            {
+              "inum": "KAF/0098",
+              "typ": "R",
+              "dt": "22-10-2026",
+              "val": 30996,
+              "pos": "23",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "txval": 29520,
+              "igst": 0,
+              "cgst": 738,
+              "sgst": 738,
+              "cess": 0
+            }
+          ]
+        },
+        {
+          "ctin": "23AADFI5172R1ZZ",
+          "trdnm": "Indore Masala Udyog",
+          "supfildt": "11-11-2026",
+          "supprd": "102026",
+          "inv": [
+            {
+              "inum": "IMU/7765",
+              "typ": "R",
+              "dt": "19-10-2026",
+              "val": 16065,
+              "pos": "23",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "txval": 15300,
+              "igst": 0,
+              "cgst": 382.5,
+              "sgst": 382.5,
+              "cess": 0
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
