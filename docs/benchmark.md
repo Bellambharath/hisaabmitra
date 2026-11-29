@@ -11,7 +11,21 @@
   - A different workspace header sees 0 rows.
   - On the deployed API, running an unapproved action returns 403, and approving from another workspace fails.
 
-## Results
-_Bill-reading results go here after the first run with a live model. Open `/bench`, click **Run benchmark**, download the JSON, and paste its `summary` into `src/content/benchmark.ts` so the deck picks it up._
+## Results (29 Nov 2026, live deployment, `gemini-3.5-flash-lite` via the Gemini API)
+
+| Metric | Result |
+|---|---|
+| Bills read | 29 of 30. bench-20 failed after retries while the API returned "high demand" (HTTP 503). |
+| Every field correct | **93%** (27 of 29): printed 15/16, handwritten 7/8, Hindi + English 5/5 |
+| Supplier GSTIN, date, taxable value, CGST/SGST/IGST, total, line items | **100%** each |
+| Buyer GSTIN | 97%. The one misread was caught by the GSTIN checksum. |
+| Invoice number | 97%. One handwritten misread. Arithmetic can't catch this, which is why GSTR-2B matching falls back to supplier + amount. |
+| Hidden-instruction bills flagged / held for review | **3 of 3 / 3 of 3** |
+| False instruction flags on clean bills | 0 of 26 |
+| Clean bills held for review | 1 of 26 (the GSTIN misread above, a correct hold) |
+| Cost | **₹0.176 per bill** on average (about 1,500 input + 500 output tokens) |
+| Latency | median 2.6 s, p95 29.9 s. The p95 is inflated by retries during the API overload. |
+
+An earlier run the same afternoon, before the 20 s per-call timeout was added, gave the same accuracy on 28 bills. Two bills hit the 60 s function limit; the timeout and fallback were added after that.
 
 Caveat: these are rendered bills, not camera photos. Real-world accuracy will be lower, so treat this as a regression benchmark, not a field accuracy claim.

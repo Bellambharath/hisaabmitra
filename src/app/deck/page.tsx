@@ -207,8 +207,8 @@ export default function Deck() {
         <Body>
           <div className="grid grid-cols-2 gap-5">
             <Card icon="🧾" title="AI cost per bill">
-              {b ? <p>Measured on the 30-bill benchmark: <b>≈ ₹{b.avg_cost_inr} per bill</b>.</p> : <p>Estimated <b>≈ ₹0.2 per bill</b>: ~1,500 input + ~800 output tokens at Gemini 3.5 Flash-Lite list price ($0.30 / $2.50 per million tokens, Vercel AI Gateway, 29 Nov 2026), ₹85 per $.</p>}
-              <p className="mt-2">A wholesaler with 150 bills a month ≈ <b>₹30/month</b> of AI.</p>
+              {b ? <p>Measured on the live 30-bill benchmark with {b.model}: <b>≈ ₹{b.avg_cost_inr} per bill</b> (about 1,500 input + 500 output tokens), ₹85 per $.</p> :<p>Estimated <b>≈ ₹0.2 per bill</b>: ~1,500 input + ~800 output tokens at Gemini 3.5 Flash-Lite list price ($0.30 / $2.50 per million tokens, Vercel AI Gateway, 29 Nov 2026), ₹85 per $.</p>}
+              <p className="mt-2">A wholesaler with 150 bills a month ≈ <b>₹{b ? Math.round(150 * Number(b.avg_cost_inr)) : 30}/month</b> of AI.</p>
             </Card>
             <Card icon="☁️" title="Platform">
               <p><b>Pilot (hundreds of shops):</b> Vercel Hobby + Supabase Free tiers, ₹0 platform cost.</p>
@@ -234,11 +234,10 @@ export default function Deck() {
         <Body>
           <div className="grid grid-cols-2 gap-5">
             {b ? (
-              <Card icon="📊" title={`Bill reading: ${b.bills} labelled bills (${b.model ?? "Gemini"})`}>
-                <p>All fields right: <b>{b.bills_fully_correct}</b> · printed {b.by_style.printed} · handwritten {b.by_style.handwritten} · Hindi {b.by_style.hindi}</p>
-                <p className="mt-1">Total {b.field_accuracy.total} · GSTIN {b.field_accuracy["supplier GSTIN"]} · tax {b.field_accuracy["CGST/SGST/IGST"]} · invoice no. {b.field_accuracy["invoice no."]}</p>
-                <p className="mt-1">Misreads caught by plain-code checks: <b>{b.misreads_caught_by_checks}</b></p>
-                <p className="mt-1">Latency p50 {b.latency_p50_s}s · p95 {b.latency_p95_s}s · ≈ ₹{b.avg_cost_inr}/bill</p>
+              <Card icon="📊" title={`Bill reading: ${b.bills} labelled bills, live API (${b.model ?? "Gemini"})`}>
+                <p>Every field right: <b>{b.bills_fully_correct}</b> of bills (printed {b.by_style.printed}, handwritten {b.by_style.handwritten}, Hindi {b.by_style.hindi}).</p>
+                <p className="mt-1">Total, taxes, dates, line items and supplier GSTIN: <b>{b.field_accuracy.total}</b>. Invoice no. {b.field_accuracy["invoice no."]}, buyer GSTIN {b.field_accuracy["buyer GSTIN"]}; the GSTIN misread was caught by the checksum.</p>
+                <p className="mt-1">≈ <b>₹{b.avg_cost_inr}</b> per bill · median {b.latency_p50_s}s{b.errors ? `; ${b.errors} bill failed after retries during a Gemini overload` : ""}.</p>
                 <p className="mt-1 text-[12.5px] text-[#777]">Rendered synthetic bills, not camera photos; real-world accuracy will be lower.</p>
               </Card>
             ) : (

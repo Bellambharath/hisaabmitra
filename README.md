@@ -46,7 +46,8 @@ Following IIT Madras CeRAI's *Frugal AI Framework for India* (arXiv 2611.27189):
 ```
 
 - **AI is used once per bill**, only for reading. GST maths, matching, due dates and planning are deterministic, explainable and tested (42 unit tests).
-- **Cost:** estimated at about ₹0.2 per bill on Gemini 3.5 Flash-Lite (around 1,500 input and 800 output tokens at $0.30 / $2.50 per million tokens). `/bench` measures the real figure from token counts.
+- **Cost:** ₹0.18 per bill on Gemini 3.5 Flash-Lite, measured on the live 30-bill benchmark.
+- **Accuracy:** 93% of benchmark bills had every field right, with 100% on totals, taxes, dates and supplier GSTINs. All 3 hidden-instruction bills were flagged and held. See [`docs/benchmark.md`](docs/benchmark.md).
 - **Stack:** Next.js 16 (App Router, TypeScript), Tailwind, zod, Gemini (`@google/genai`, or Vercel AI Gateway through the `ai` SDK), Supabase Postgres, Vercel, vitest.
 
 ## Security: confirm before filing, and prompt-injection defence
